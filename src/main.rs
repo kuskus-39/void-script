@@ -1,14 +1,20 @@
 use clap::Parser;
 use itertools::Itertools;
 
+#[derive(clap::ValueEnum, Clone, Copy)]
+enum Layout {
+    V,
+    H,
+}
+
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 struct Cli {
-    // probably only gonna be words-v and words-h, whitespace splits
-    #[arg(short, long, value_name = "LAYOUT", default_value_t = "words-v".to_owned())]
-    layout: String, // uhhhh make this parsed bweeehhhh
+    /// vertical or horizontal
+    #[arg(short, long, value_enum, value_name = "LAYOUT", default_value_t = Layout::V)]
+    layout: Layout,
 
-    /// padding between columns, in dots, probably change to either 0 or 2 later
+    /// padding between columns, in dots
     #[arg(long = "ph", default_value_t = 0)]
     padding_h: usize,
 
@@ -93,9 +99,16 @@ fn char_to_void(c: u8) -> [[bool; 3]; 3] {
 
 fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
     let with_padding = char_matrix.iter().map(|l| {
-        l.iter()
-            .map(|&c| if c != (' ' as u8) { MatrixEntry::Char(c) } else { MatrixEntry::Empty })
-            .intersperse(MatrixEntry::Padding)
+        Itertools::intersperse(
+            l.iter().map(|&c| {
+                if c != (' ' as u8) {
+                    MatrixEntry::Char(c)
+                } else {
+                    MatrixEntry::Empty
+                }
+            }),
+            MatrixEntry::Padding,
+        )
     });
 
     let orig_width = char_matrix[0].len();
@@ -135,7 +148,7 @@ fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
                 MatrixEntry::Empty => {
                     // false is default
                     x += 3;
-                },
+                }
                 MatrixEntry::Padding => {
                     for y_off in 0..3 {
                         dots_matrix[y + y_off][x..x + cli.padding_h]
@@ -161,7 +174,7 @@ fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
 }
 
 fn braille_char(dots: [[bool; 2]; 4]) -> char {
-    let BASE: u32 = 0x2800;
+    const BASE: u32 = 0x2800;
 
     let weights: [[u32; 2]; 4] = [[0x1, 0x8], [0x2, 0x10], [0x4, 0x20], [0x40, 0x80]];
 
@@ -172,10 +185,8 @@ fn braille_char(dots: [[bool; 2]; 4]) -> char {
         .map(|(&b, &w)| if b { w } else { 0 })
         .sum();
 
-
     // println!("{:x}", BASE + sum);
     char::from_u32(BASE + sum).unwrap()
-
 }
 
 fn to_braille_string(dots_matrix: Vec<Vec<bool>>) -> String {
@@ -186,7 +197,7 @@ fn to_braille_string(dots_matrix: Vec<Vec<bool>>) -> String {
 
     let mut x = 0;
     let mut y = 0;
-    
+
     // println!("{}x{}", dots_matrix[0].len(), dots_matrix.len());
 
     while y < dots_matrix.len() {
@@ -202,14 +213,12 @@ fn to_braille_string(dots_matrix: Vec<Vec<bool>>) -> String {
             x += 2;
         }
 
-        x  = 0;
+        x = 0;
         y += 4;
         if y < dots_matrix.len() {
             out.push('\n');
         }
     }
-
-
 
     out
 }
