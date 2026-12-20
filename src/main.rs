@@ -1,10 +1,3 @@
-// use crate::{
-//     Commands::{Solve, Test},
-//     LetterReq::{Black, Green},
-// };
-
-use std::println;
-
 use clap::Parser;
 use itertools::Itertools;
 
@@ -16,7 +9,7 @@ struct Cli {
     layout: String, // uhhhh make this parsed bweeehhhh
 
     /// padding between columns, in dots, probably change to either 0 or 2 later
-    #[arg(long = "ph", default_value_t = 1)]
+    #[arg(long = "ph", default_value_t = 0)]
     padding_h: usize,
 
     /// padding between rows, in dots
@@ -63,6 +56,7 @@ where
 #[derive(Clone, Copy)]
 enum MatrixEntry {
     Padding,
+    Empty,
     Char(u8),
 }
 
@@ -100,7 +94,7 @@ fn char_to_void(c: u8) -> [[bool; 3]; 3] {
 fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
     let with_padding = char_matrix.iter().map(|l| {
         l.iter()
-            .map(|&c| MatrixEntry::Char(c))
+            .map(|&c| if c != (' ' as u8) { MatrixEntry::Char(c) } else { MatrixEntry::Empty })
             .intersperse(MatrixEntry::Padding)
     });
 
@@ -111,7 +105,7 @@ fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
     let dots_height_prepad = orig_height * 3 + (orig_height - 1) * cli.padding_v;
 
     let braille_width = 2;
-    let braille_height = 8;
+    let braille_height = 4;
 
     let leftpad_width = dots_width_prepad % braille_width;
     let leftpad_height = dots_height_prepad % braille_height;
@@ -122,7 +116,7 @@ fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
     let mut dots_matrix = vec![vec![false; dots_width]; dots_height];
 
     let mut x = leftpad_width;
-    let mut y = leftpad_height;
+    let mut y = 0;
 
     for line in with_padding {
         for entry in line {
@@ -138,6 +132,10 @@ fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
 
                     x += 3;
                 }
+                MatrixEntry::Empty => {
+                    // false is default
+                    x += 3;
+                },
                 MatrixEntry::Padding => {
                     for y_off in 0..3 {
                         dots_matrix[y + y_off][x..x + cli.padding_h]
@@ -206,7 +204,9 @@ fn to_braille_string(dots_matrix: Vec<Vec<bool>>) -> String {
 
         x  = 0;
         y += 4;
-        out.push('\n');
+        if y < dots_matrix.len() {
+            out.push('\n');
+        }
     }
 
 
@@ -240,7 +240,7 @@ fn main() {
 
     let braille = to_braille_string(dots_matrix);
 
-    println!("{braille}");
+    print!("{braille}");
 }
 
 /* args :: Parser Args
