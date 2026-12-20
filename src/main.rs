@@ -73,14 +73,21 @@ fn to_char_matrix(cli: &Cli) -> Vec<Vec<u8>> {
 
     let max_len = horizontal_words.iter().map(|s| s.len()).max().unwrap();
 
-    transpose(
-        horizontal_words
+    match cli.layout {
+        Layout::V => transpose(
+            horizontal_words
+                .iter()
+                .map(|s| format!("{:<1$}", s, max_len))
+                .map(|s| s.bytes().collect_vec())
+                .rev()
+                .collect_vec(),
+        ),
+        Layout::H => horizontal_words
             .iter()
             .map(|s| format!("{:<1$}", s, max_len))
             .map(|s| s.bytes().collect_vec())
-            .rev()
             .collect_vec(),
-    )
+    }
 }
 
 macro_rules! cm {
@@ -120,11 +127,16 @@ fn to_bin_matrix(char_matrix: Vec<Vec<u8>>, cli: &Cli) -> Vec<Vec<bool>> {
     let braille_width = 2;
     let braille_height = 4;
 
-    let leftpad_width = dots_width_prepad % braille_width;
-    let leftpad_height = dots_height_prepad % braille_height;
+    let width_rem  = dots_width_prepad  % braille_width;
+    let height_rem = dots_height_prepad % braille_height;
+
+    let leftpad_width  = if width_rem != 0 { braille_width - (dots_width_prepad % braille_width) } else { 0 };
+    let leftpad_height = if height_rem != 0 { braille_height - (dots_height_prepad % braille_height) } else { 0 };
 
     let dots_width = dots_width_prepad + leftpad_width;
     let dots_height = dots_height_prepad + leftpad_height;
+
+    // println!("pre: {}, pad: {}", dots_height_prepad, leftpad_height);
 
     let mut dots_matrix = vec![vec![false; dots_width]; dots_height];
 
@@ -198,8 +210,6 @@ fn to_braille_string(dots_matrix: Vec<Vec<bool>>) -> String {
     let mut x = 0;
     let mut y = 0;
 
-    // println!("{}x{}", dots_matrix[0].len(), dots_matrix.len());
-
     while y < dots_matrix.len() {
         while x < dots_matrix[0].len() {
             let table = [
@@ -246,6 +256,8 @@ fn main() {
     //     }
     //     println!();
     // }
+
+    // println!("{}x{}", dots_matrix[0].len(), dots_matrix.len());
 
     let braille = to_braille_string(dots_matrix);
 
